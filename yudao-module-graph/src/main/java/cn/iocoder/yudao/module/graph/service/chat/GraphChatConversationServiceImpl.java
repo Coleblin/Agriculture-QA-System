@@ -38,15 +38,17 @@ public class AiChatConversationServiceImpl implements AiChatConversationService 
 
     @Override
     public Long createChatConversationMy(AiChatConversationCreateMyReqVO createReqVO, Long userId) {
-        // 1. 构建对话（完全适配知识图谱表）
+        // 1. 构建对话实体（继承 BaseDO，自动填充创建时间/更新时间/删除状态/租户）
         AiChatConversationDO conversation = AiChatConversationDO.builder()
-                .userId(userId)
-                .title(AiChatConversationDO.TITLE_DEFAULT) // 默认标题
-                .pinned(false) // 默认不置顶
+                .userId(userId)            // 当前用户
+                .title(AiChatConversationDO.TITLE_DEFAULT) // 默认标题：新对话
+                .pinned(false)             // 默认不置顶
                 .build();
 
         // 2. 插入数据库
         chatConversationMapper.insert(conversation);
+
+        // 3. 返回自动生成的对话 ID
         return conversation.getId();
     }
 

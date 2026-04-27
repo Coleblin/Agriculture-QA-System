@@ -12,9 +12,9 @@ import org.springframework.security.config.annotation.web.configurers.AuthorizeH
 import java.util.Optional;
 
 /**
- * AI 模块的 Security 配置
+ * Graph 模块的 Security 配置
  */
-@Configuration(proxyBeanMethods = false, value = "aiSecurityConfiguration")
+@Configuration(proxyBeanMethods = false, value = "graphSecurityConfiguration")
 public class SecurityConfiguration {
 
     @Resource
@@ -22,7 +22,7 @@ public class SecurityConfiguration {
     @Resource
     private Optional<McpServerStreamableHttpProperties> mcpServerStreamableHttpProperties;
 
-    @Bean("aiAuthorizeRequestsCustomizer")
+    @Bean("GraphAuthorizeRequestsCustomizer")
     public AuthorizeRequestsCustomizer authorizeRequestsCustomizer() {
         return new AuthorizeRequestsCustomizer() {
 

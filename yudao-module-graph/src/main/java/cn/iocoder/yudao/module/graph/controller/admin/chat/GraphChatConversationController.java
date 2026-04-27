@@ -30,7 +30,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 @Tag(name = "管理后台 - AI 聊天对话")
-@RestController
+@RestController("graphAiChatConversationController")
 @RequestMapping("/graph/chat/conversation")
 @Validated
 public class AiChatConversationController {
