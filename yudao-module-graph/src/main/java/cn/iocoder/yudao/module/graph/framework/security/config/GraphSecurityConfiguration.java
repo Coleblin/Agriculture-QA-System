@@ -14,16 +14,16 @@ import java.util.Optional;
 /**
  * Graph 模块的 Security 配置
  */
-@Configuration(proxyBeanMethods = false, value = "graphSecurityConfiguration")
-public class SecurityConfiguration {
+@Configuration(value = "graphSecurityConfiguration", proxyBeanMethods = false)
+public class GraphSecurityConfiguration {
 
     @Resource
     private Optional<McpServerSseProperties> mcpServerSseProperties;
     @Resource
     private Optional<McpServerStreamableHttpProperties> mcpServerStreamableHttpProperties;
 
-    @Bean("GraphAuthorizeRequestsCustomizer")
-    public AuthorizeRequestsCustomizer authorizeRequestsCustomizer() {
+    @Bean
+    public AuthorizeRequestsCustomizer graphAuthorizeRequestsCustomizer() {
         return new AuthorizeRequestsCustomizer() {
 
             @Override

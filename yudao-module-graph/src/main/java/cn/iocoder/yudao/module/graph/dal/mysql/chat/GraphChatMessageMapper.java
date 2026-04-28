@@ -6,8 +6,8 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
-import cn.iocoder.yudao.module.graph.controller.admin.chat.vo.message.AiChatMessagePageReqVO;
-import cn.iocoder.yudao.module.graph.dal.dataobject.chat.AiChatMessageDO;
+import cn.iocoder.yudao.module.graph.controller.admin.chat.vo.message.GraphChatMessagePageReqVO;
+import cn.iocoder.yudao.module.graph.dal.dataobject.chat.GraphChatMessageDO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -17,16 +17,16 @@ import java.util.List;
 import java.util.Map;
 
 @Mapper
-public interface AiChatMessageMapper extends BaseMapperX<AiChatMessageDO> {
+public interface GraphChatMessageMapper extends BaseMapperX<GraphChatMessageDO> {
 
-    default List<AiChatMessageDO> selectListByConversationId(Long conversationId) {
-        return selectList(new LambdaQueryWrapperX<AiChatMessageDO>()
-                .eq(AiChatMessageDO::getConversationId, conversationId)
-                .orderByAsc(AiChatMessageDO::getId));
+    default List<GraphChatMessageDO> selectListByConversationId(Long conversationId) {
+        return selectList(new LambdaQueryWrapperX<GraphChatMessageDO>()
+                .eq(GraphChatMessageDO::getConversationId, conversationId)
+                .orderByAsc(GraphChatMessageDO::getId));
     }
 
     default Map<Long, Integer> selectCountMapByConversationId(Collection<Long> conversationIds) {
-        List<Map<String, Object>> result = selectMaps(new QueryWrapper<AiChatMessageDO>()
+        List<Map<String, Object>> result = selectMaps(new QueryWrapper<GraphChatMessageDO>()
                 .select("COUNT(id) AS count, conversation_id AS conversationId")
                 .in("conversation_id", conversationIds)
                 .groupBy("conversation_id"));
@@ -38,13 +38,13 @@ public interface AiChatMessageMapper extends BaseMapperX<AiChatMessageDO> {
                 record -> MapUtil.getInt(record, "count"));
     }
 
-    default PageResult<AiChatMessageDO> selectPage(AiChatMessagePageReqVO pageReqVO) {
-        return selectPage(pageReqVO, new LambdaQueryWrapperX<AiChatMessageDO>()
-                .eqIfPresent(AiChatMessageDO::getConversationId, pageReqVO.getConversationId())
-                .eqIfPresent(AiChatMessageDO::getUserId, pageReqVO.getUserId())
-                .likeIfPresent(AiChatMessageDO::getContent, pageReqVO.getContent())
-                .betweenIfPresent(AiChatMessageDO::getCreateTime, pageReqVO.getCreateTime())
-                .orderByDesc(AiChatMessageDO::getId));
+    default PageResult<GraphChatMessageDO> selectPage(GraphChatMessagePageReqVO pageReqVO) {
+        return selectPage(pageReqVO, new LambdaQueryWrapperX<GraphChatMessageDO>()
+                .eqIfPresent(GraphChatMessageDO::getConversationId, pageReqVO.getConversationId())
+                .eqIfPresent(GraphChatMessageDO::getUserId, pageReqVO.getUserId())
+                .likeIfPresent(GraphChatMessageDO::getContent, pageReqVO.getContent())
+                .betweenIfPresent(GraphChatMessageDO::getCreateTime, pageReqVO.getCreateTime())
+                .orderByDesc(GraphChatMessageDO::getId));
     }
 
 }

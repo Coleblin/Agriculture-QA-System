@@ -1,66 +1,64 @@
-### 发送消息（段式）
-POST {{baseUrl}}/ai/chat/message/send
-Content-Type: application/json
-Authorization: {{token}}
-tenant-id: {{adminTenantId}}
+package cn.iocoder.yudao.module.graph.controller.admin.chat;
 
-{
-  "conversationId": "1781604279872581724",
-  "content": "你是 OpenAI 么？"
+import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
+import cn.iocoder.yudao.module.graph.controller.admin.chat.vo.message.GraphChatMessageSendReqVO;
+import cn.iocoder.yudao.module.graph.controller.admin.chat.vo.message.GraphChatMessageSendRespVO;
+import cn.iocoder.yudao.module.graph.service.chat.GraphChatMessageService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.Resource;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Flux;
+
+import javax.annotation.security.PermitAll;
+import java.util.List;
+
+@Tag(name = "管理后台 - 知识图谱 聊天消息")
+@RestController
+@RequestMapping("/graph/chat/message")
+public class GraphChatMessageController {
+
+    @Resource
+    private GraphChatMessageService chatMessageService;
+
+    // ==================== 【1】发送消息（段式） ====================
+    @PostMapping("/send")
+    @Operation(summary = "发送消息（段式）")
+    public CommonResult<GraphChatMessageSendRespVO> sendMessage(@RequestBody GraphChatMessageSendReqVO reqVO) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        GraphChatMessageSendRespVO resp = chatMessageService.sendMessage(reqVO, userId);
+        return CommonResult.success(resp);
+    }
+
+    // ==================== 【2】发送消息（流式） ====================
+    @PostMapping(value = "/send-stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @Operation(summary = "发送消息（流式）")
+    public Flux<String> sendStreamMessage(@RequestBody GraphChatMessageSendReqVO reqVO) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        return chatMessageService.sendStreamMessage(reqVO, userId);
+    }
+
+    // ==================== 【3】获取指定对话的消息列表 ====================
+    @GetMapping("/list-by-conversation-id")
+    @Operation(summary = "获取指定对话的消息列表")
+    @Parameter(name = "conversationId", description = "对话编号", required = true)
+    public CommonResult<List<GraphChatMessageSendRespVO.Message>> getMessageListByConversationId(
+            @RequestParam("conversationId") Long conversationId) {
+        return CommonResult.success(chatMessageService.getChatMessageListByConversationId(conversationId));
+    }
+
+    // ==================== 【4】删除消息 ====================
+    @DeleteMapping("/delete")
+    @Operation(summary = "删除消息")
+    @Parameter(name = "id", description = "消息编号", required = true)
+    public CommonResult<Boolean> deleteChatMessage(@RequestParam("id") Long id) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        chatMessageService.deleteChatMessage(id, userId);
+        return CommonResult.success(true);
+    }
+
 }
-
-### 发送消息（流式）
-POST {{baseUrl}}/ai/chat/message/send-stream
-Content-Type: application/json
-Authorization: {{token}}
-tenant-id: {{adminTenantId}}
-
-{
-  "conversationId": "1781604279872581724",
-  "content": "1+1=?"
-}
-
-### 发送消息（流式）【带文件】
-POST {{baseUrl}}/ai/chat/message/send-stream
-Content-Type: application/json
-Authorization: {{token}}
-tenant-id: {{adminTenantId}}
-
-{
-  "conversationId": "1781604279872581797",
-  "content": "图片里有什么？",
-  "attachmentUrls": ["http://test.yudao.iocoder.cn/1755531278.jpeg"]
-}
-
-### 发送消息（流式）【追问带文件】
-POST {{baseUrl}}/ai/chat/message/send-stream
-Content-Type: application/json
-Authorization: {{token}}
-tenant-id: {{adminTenantId}}
-
-{
-  "conversationId": "1781604279872581799",
-  "content": "说下图片里，有哪些字？",
-  "useContext": true
-}
-
-### 发送消息（流式）【联网搜索】
-POST {{baseUrl}}/ai/chat/message/send-stream
-Content-Type: application/json
-Authorization: {{token}}
-tenant-id: {{adminTenantId}}
-
-{
-  "conversationId": "1781604279872581799",
-  "content": "今天是周几？",
-  "useSearch": true
-}
-
-### 获得指定对话的消息列表
-GET {{baseUrl}}/ai/chat/message/list-by-conversation-id?conversationId=1781604279872581799
-Authorization: {{token}}
-tenant-id: {{adminTenantId}}
-
-### 删除消息
-DELETE {{baseUrl}}/ai/chat/message/delete?id=50
-Authorization: {{token}}

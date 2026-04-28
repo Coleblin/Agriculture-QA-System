@@ -11,7 +11,7 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 
 @Schema(description = "管理后台 - 知识图谱 聊天对话的分页 Request VO")
 @Data
-public class AiChatConversationPageReqVO extends PageParam {
+public class GraphChatConversationPageReqVO extends PageParam {
 
     @Schema(description = "用户编号", example = "1024")
     private Long userId;

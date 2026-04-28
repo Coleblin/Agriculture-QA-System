@@ -5,14 +5,14 @@ import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.graph.controller.admin.chat.vo.message.AiChatMessagePageReqVO;
-import cn.iocoder.yudao.module.graph.controller.admin.chat.vo.message.AiChatMessageRespVO;
-import cn.iocoder.yudao.module.graph.controller.admin.chat.vo.message.AiChatMessageSendReqVO;
-import cn.iocoder.yudao.module.graph.controller.admin.chat.vo.message.AiChatMessageSendRespVO;
-import cn.iocoder.yudao.module.graph.dal.dataobject.chat.AiChatConversationDO;
-import cn.iocoder.yudao.module.graph.dal.dataobject.chat.AiChatMessageDO;
-import cn.iocoder.yudao.module.graph.service.chat.AiChatConversationService;
-import cn.iocoder.yudao.module.graph.service.chat.AiChatMessageService;
+import cn.iocoder.yudao.module.graph.controller.admin.chat.vo.message.GraphChatMessagePageReqVO;
+import cn.iocoder.yudao.module.graph.controller.admin.chat.vo.message.GraphChatMessageRespVO;
+import cn.iocoder.yudao.module.graph.controller.admin.chat.vo.message.GraphChatMessageSendReqVO;
+import cn.iocoder.yudao.module.graph.controller.admin.chat.vo.message.GraphChatMessageSendRespVO;
+import cn.iocoder.yudao.module.graph.dal.dataobject.chat.GraphChatConversationDO;
+import cn.iocoder.yudao.module.graph.dal.dataobject.chat.GraphChatMessageDO;
+import cn.iocoder.yudao.module.graph.service.chat.GraphChatConversationService;
+import cn.iocoder.yudao.module.graph.service.chat.GraphChatMessageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -23,6 +23,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
+import org.springframework.http.codec.ServerSentEvent;
 
 import java.util.Collections;
 import java.util.List;
@@ -34,47 +35,49 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @RestController
 @RequestMapping("/graph/chat/message")
 @Slf4j
-public class AiChatMessageController {
+public class GraphChatMessageController {
 
     @Resource
-    private AiChatMessageService chatMessageService;
+    private GraphChatMessageService chatMessageService;
 
     @Resource
-    private AiChatConversationService chatConversationService;
+    private GraphChatConversationService chatConversationService;
 
     // ======================== 1. 发送消息（知识图谱） ========================
     @Operation(summary = "发送消息（段式）", description = "一次性返回，调用知识图谱接口")
     @PostMapping("/send")
-    public CommonResult<AiChatMessageSendRespVO> sendMessage(@Valid @RequestBody AiChatMessageSendReqVO sendReqVO) {
+    public CommonResult<GraphChatMessageSendRespVO> sendMessage(@Valid @RequestBody GraphChatMessageSendReqVO sendReqVO) {
         return success(chatMessageService.sendMessage(sendReqVO, getLoginUserId()));
     }
 
-    @Operation(summary = "发送消息（流式）", description = "流式返回，知识图谱问答")
     @PostMapping(value = "/send-stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<Object> sendChatMessageStream(@Valid @RequestBody AiChatMessageSendReqVO sendReqVO) {
-        return chatMessageService.sendChatMessageStream(sendReqVO, getLoginUserId());
+    public Flux<ServerSentEvent<String>> sendChatMessageStream(
+            @Valid @RequestBody GraphChatMessageSendReqVO sendReqVO
+    ) {
+        return chatMessageService.sendStreamMessage(sendReqVO, getLoginUserId())
+                .map(content -> ServerSentEvent.builder(content).build());
     }
 
     // ======================== 2. 获取对话消息列表 ========================
     @Operation(summary = "获得指定对话的消息列表")
     @GetMapping("/list-by-conversation-id")
     @Parameter(name = "conversationId", required = true, description = "对话编号", example = "1024")
-    public CommonResult<List<AiChatMessageRespVO>> getChatMessageListByConversationId(
+    public CommonResult<List<GraphChatMessageRespVO>> getChatMessageListByConversationId(
             @RequestParam("conversationId") Long conversationId) {
         // 校验对话归属
-        AiChatConversationDO conversation = chatConversationService.getChatConversation(conversationId);
+        GraphChatConversationDO conversation = chatConversationService.getChatConversation(conversationId);
         if (conversation == null || ObjUtil.notEqual(conversation.getUserId(), getLoginUserId())) {
             return success(Collections.emptyList());
         }
 
         // 获取消息
-        List<AiChatMessageDO> messageList = chatMessageService.getChatMessageListByConversationId(conversationId);
+        List<GraphChatMessageDO> messageList = chatMessageService.getChatMessageListByConversationId(conversationId);
         if (CollUtil.isEmpty(messageList)) {
             return success(Collections.emptyList());
         }
 
         // 转换VO
-        return success(BeanUtils.toBean(messageList, AiChatMessageRespVO.class));
+        return success(BeanUtils.toBean(messageList, GraphChatMessageRespVO.class));
     }
 
     // ======================== 3. 删除消息 ========================
@@ -98,9 +101,9 @@ public class AiChatMessageController {
     @GetMapping("/page")
     @Operation(summary = "获得消息分页", description = "用于【知识图谱对话管理】")
     @PreAuthorize("@ss.hasPermission('graph:chat-message:query')")
-    public CommonResult<PageResult<AiChatMessageRespVO>> getChatMessagePage(AiChatMessagePageReqVO pageReqVO) {
-        PageResult<AiChatMessageDO> pageResult = chatMessageService.getChatMessagePage(pageReqVO);
-        return success(BeanUtils.toBean(pageResult, AiChatMessageRespVO.class));
+    public CommonResult<PageResult<GraphChatMessageRespVO>> getChatMessagePage(GraphChatMessagePageReqVO pageReqVO) {
+        PageResult<GraphChatMessageDO> pageResult = chatMessageService.getChatMessagePage(pageReqVO);
+        return success(BeanUtils.toBean(pageResult, GraphChatMessageRespVO.class));
     }
 
     @Operation(summary = "管理员删除消息")

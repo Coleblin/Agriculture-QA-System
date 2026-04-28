@@ -7,13 +7,13 @@ import lombok.Data;
 
 @Schema(description = "管理后台 - 知识图谱 聊天消息发送 Request VO")
 @Data
-public class AiChatMessageSendReqVO {
+public class GraphChatMessageSendReqVO {
 
-    @Schema(description = "聊天对话编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "聊天对话编号", required = true, example = "1024")
     @NotNull(message = "聊天对话编号不能为空")
     private Long conversationId;
 
-    @Schema(description = "聊天内容", requiredMode = Schema.RequiredMode.REQUIRED, example = "帮我查一下张三的父亲是谁")
+    @Schema(description = "聊天内容", required = true, example = "帮我查一下张三的父亲是谁")
     @NotEmpty(message = "聊天内容不能为空")
     private String content;
 

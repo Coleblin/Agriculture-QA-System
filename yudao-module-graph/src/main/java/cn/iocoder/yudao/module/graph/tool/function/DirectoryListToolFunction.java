@@ -22,11 +22,11 @@ import static cn.hutool.core.date.DatePattern.NORM_DATETIME_PATTERN;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
 /**
- * 工具：列出指定目录的文件列表
+ * 工具：列出指定目录的文件列表（知识图谱专用，无冲突版）
  *
  * @author 芋道源码
  */
-@Component("directory_list")
+@Component
 public class DirectoryListToolFunction implements Function<DirectoryListToolFunction.Request, DirectoryListToolFunction.Response> {
 
     @Data

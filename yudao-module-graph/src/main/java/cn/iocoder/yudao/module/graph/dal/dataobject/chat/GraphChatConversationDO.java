@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class AiChatConversationDO extends BaseDO {
+public class GraphChatConversationDO extends BaseDO {
 
     public static final String TITLE_DEFAULT = "新对话";
 

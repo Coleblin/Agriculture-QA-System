@@ -7,24 +7,24 @@ import java.time.LocalDateTime;
 
 @Schema(description = "管理后台 - 知识图谱 聊天消息 Response VO")
 @Data
-public class AiChatMessageRespVO {
+public class GraphChatMessageRespVO {
 
-    @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "编号", required = true, example = "1024")
     private Long id;
 
-    @Schema(description = "对话编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "2048")
+    @Schema(description = "对话编号", required = true, example = "2048")
     private Long conversationId;
 
-    @Schema(description = "消息类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "user")
+    @Schema(description = "消息类型", required = true, example = "user")
     private String type; // user-用户问题 / system-系统回答
 
     @Schema(description = "用户编号", example = "4096")
     private Long userId;
 
-    @Schema(description = "聊天内容", requiredMode = Schema.RequiredMode.REQUIRED, example = "你好，你好啊")
+    @Schema(description = "聊天内容", required = true, example = "你好，你好啊")
     private String content;
 
-    @Schema(description = "是否携带上下文", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    @Schema(description = "是否携带上下文", required = true, example = "true")
     private Boolean useContext;
 
     // ======================== 知识图谱专属字段 ========================
@@ -43,7 +43,7 @@ public class AiChatMessageRespVO {
     @Schema(description = "接口响应耗时（毫秒）", example = "120")
     private Integer responseTimeMs;
 
-    @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED, example = "2026-04-25 20:00:00")
+    @Schema(description = "创建时间", required = true, example = "2026-04-25 20:00:00")
     private LocalDateTime createTime;
 
 }

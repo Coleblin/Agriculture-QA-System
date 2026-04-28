@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class AiChatMessageDO extends BaseDO {
+public class GraphChatMessageDO extends BaseDO {
 
     @TableId
     private Long id;

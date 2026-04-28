@@ -4,6 +4,7 @@ import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.util.Collections;
 import java.util.List;
@@ -14,24 +15,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/**
- * 来自 Spring AI 官方文档
- *
- * Implementation of the PersonService interface using an in-memory data store.
- * Manages a collection of Person objects loaded from embedded CSV data.
- * This class is thread-safe due to the use of ConcurrentHashMap and AtomicInteger.
- */
-@Service
+@Service("graphPersonService")
 @Slf4j
 public class PersonServiceImpl implements PersonService {
 
     private final Map<Integer, Person> personStore = new ConcurrentHashMap<>();
-
     private AtomicInteger idGenerator;
 
-    /**
-     * Embedded CSV data for initial population
-     */
     private static final String CSV_DATA = """
             Id,FirstName,LastName,Email,Sex,IpAddress,JobTitle,Age
             1,Fons,Tollfree,ftollfree0@senate.gov,Male,55.1 Tollfree Lane,Research Associate,31
@@ -136,74 +126,48 @@ public class PersonServiceImpl implements PersonService {
             100,Elspeth,Mac Giany,emacgiany2r@icio.us,Female,98 Mac Giany Parkway,Internal Auditor,46
             """;
 
-    /**
-     * Initializes the service after dependency injection by loading data from the CSV string.
-     * Uses @PostConstruct to ensure this runs after the bean is created.
-     */
     @PostConstruct
-    private void initializeData() {
-        log.info("Initializing PersonService data store...");
-        int maxId = loadDataFromCsv();
+    private void init() {
+        int maxId = loadCsv();
         idGenerator = new AtomicInteger(maxId);
-        log.info("PersonService initialized with {} records. Next ID: {}", personStore.size(), idGenerator.get() + 1);
+        log.info("人员工具初始化完成，共加载 {} 条数据，下一个ID：{}", personStore.size(), idGenerator.get() + 1);
     }
 
-    /**
-     * Parses the embedded CSV data and populates the in-memory store.
-     * Calculates the maximum ID found in the data to initialize the ID generator.
-     *
-     * @return The maximum ID found in the loaded CSV data.
-     */
-    private int loadDataFromCsv() {
-        final AtomicInteger currentMaxId = new AtomicInteger(0);
-        // Clear existing data before loading (important for tests or re-initialization scenarios)
+    private int loadCsv() {
+        AtomicInteger maxId = new AtomicInteger(0);
         personStore.clear();
-        try (Stream<String> lines = CSV_DATA.lines().skip(1)) { // Skip header row
+
+        try (Stream<String> lines = CSV_DATA.lines().skip(1)) {
             lines.forEach(line -> {
                 try {
-                    // Split carefully, handling potential commas within quoted fields if necessary (simple split here)
-                    String[] fields = line.split(",", 8); // Limit split to handle potential commas in job title
-                    if (fields.length == 8) {
-                        int id = Integer.parseInt(fields[0].trim());
-                        String firstName = fields[1].trim();
-                        String lastName = fields[2].trim();
-                        String email = fields[3].trim();
-                        String sex = fields[4].trim();
-                        String ipAddress = fields[5].trim();
-                        String jobTitle = fields[6].trim();
-                        int age = Integer.parseInt(fields[7].trim());
+                    String[] fields = line.split(",", 8);
+                    if (fields.length != 8) return;
 
-                        Person person = new Person(id, firstName, lastName, email, sex, ipAddress, jobTitle, age);
-                        personStore.put(id, person);
-                        currentMaxId.updateAndGet(max -> Math.max(max, id));
-                    } else {
-                        log.warn("Skipping malformed CSV line (expected 8 fields, found {}): {}", fields.length, line);
-                    }
-                } catch (NumberFormatException e) {
-                    log.warn("Skipping line due to parsing error (ID or Age): {} - Error: {}", line, e.getMessage());
-                } catch (Exception e) {
-                    log.error("Skipping line due to unexpected error: {} - Error: {}", line, e.getMessage(), e);
-                }
+                    int id = Integer.parseInt(fields[0].trim());
+                    String firstName = fields[1].trim();
+                    String lastName = fields[2].trim();
+                    String email = fields[3].trim();
+                    String sex = fields[4].trim();
+                    String ip = fields[5].trim();
+                    String job = fields[6].trim();
+                    int age = Integer.parseInt(fields[7].trim());
+
+                    Person p = new Person(id, firstName, lastName, email, sex, ip, job, age);
+                    personStore.put(id, p);
+                    maxId.set(Math.max(maxId.get(), id));
+                } catch (Exception ignored) {}
             });
-        } catch (Exception e) {
-            log.error("Fatal error reading embedded CSV data: {}", e.getMessage(), e);
-            // In a real application, might throw a specific initialization exception
         }
-        return currentMaxId.get();
+        return maxId.get();
     }
 
     @Override
-    @Tool(
-        name = "ps_create_person",
-        description = "Create a new person record in the in-memory store."
-    )
+    @Tool(name = "ps_create_person", description = "创建一个新人员")
     public Person createPerson(Person personData) {
-        if (personData == null) {
-            throw new IllegalArgumentException("Person data cannot be null");
-        }
+        if (personData == null) throw new IllegalArgumentException("人员信息不能为空");
+
         int newId = idGenerator.incrementAndGet();
-        // Create a new Person record using data from the input, but with the generated ID
-        Person newPerson = new Person(
+        Person person = new Person(
                 newId,
                 personData.firstName(),
                 personData.lastName(),
@@ -213,124 +177,73 @@ public class PersonServiceImpl implements PersonService {
                 personData.jobTitle(),
                 personData.age()
         );
-        personStore.put(newId, newPerson);
-        log.debug("Created person: {}", newPerson);
-        return newPerson;
+        personStore.put(newId, person);
+        return person;
     }
 
     @Override
-    @Tool(
-        name = "ps_get_person_by_id",
-        description = "Retrieve a person record by ID from the in-memory store."
-    )
+    @Tool(name = "ps_get_person_by_id", description = "根据ID查询人员")
     public Optional<Person> getPersonById(int id) {
-        Person person = personStore.get(id);
-        log.debug("Retrieved person by ID {}: {}", id, person);
-        return Optional.ofNullable(person);
+        return Optional.ofNullable(personStore.get(id));
     }
 
     @Override
-    @Tool(
-        name = "ps_get_all_persons",
-        description = "Retrieve all person records from the in-memory store."
-    )
+    @Tool(name = "ps_get_all_persons", description = "获取所有人员列表")
     public List<Person> getAllPersons() {
-        // Return an unmodifiable view of the values
-        List<Person> allPersons = personStore.values().stream().toList();
-        log.debug("Retrieved all persons (count: {})", allPersons.size());
-        return allPersons;
+        return List.copyOf(personStore.values());
     }
 
     @Override
-    @Tool(
-        name = "ps_update_person",
-        description = "Update an existing person record by ID in the in-memory store."
-    )
+    @Tool(name = "ps_update_person", description = "根据ID更新人员信息")
     public boolean updatePerson(int id, Person updatedPersonData) {
-         if (updatedPersonData == null) {
-            throw new IllegalArgumentException("Updated person data cannot be null");
-        }
-        // Use computeIfPresent for atomic update if the key exists
-        Person result = personStore.computeIfPresent(id, (key, existingPerson) ->
-                // Create a new Person record with the original ID but updated data
-                new Person(
-                        id, // Keep original ID
-                        updatedPersonData.firstName(),
-                        updatedPersonData.lastName(),
-                        updatedPersonData.email(),
-                        updatedPersonData.sex(),
-                        updatedPersonData.ipAddress(),
-                        updatedPersonData.jobTitle(),
-                        updatedPersonData.age()
-                )
-        );
-        boolean updated = result != null;
-        log.debug("Update attempt for ID {}: {}", id, updated ? "Successful" : "Failed (Not Found)");
-        if(updated) log.trace("Updated person data for ID {}: {}", id, result);
-        return updated;
+        if (updatedPersonData == null) return false;
+
+        return personStore.computeIfPresent(id, (k, old) -> new Person(
+                id,
+                updatedPersonData.firstName(),
+                updatedPersonData.lastName(),
+                updatedPersonData.email(),
+                updatedPersonData.sex(),
+                updatedPersonData.ipAddress(),
+                updatedPersonData.jobTitle(),
+                updatedPersonData.age()
+        )) != null;
     }
 
     @Override
-    @Tool(
-        name = "ps_delete_person",
-        description = "Delete a person record by ID from the in-memory store."
-    )
+    @Tool(name = "ps_delete_person", description = "根据ID删除人员")
     public boolean deletePerson(int id) {
-        boolean removed = personStore.remove(id) != null;
-        log.debug("Delete attempt for ID {}: {}", id, removed ? "Successful" : "Failed (Not Found)");
-        return removed;
+        return personStore.remove(id) != null;
     }
 
     @Override
-    @Tool(
-        name = "ps_search_by_job_title",
-        description = "Search for persons by job title in the in-memory store."
-    )
+    @Tool(name = "ps_search_by_job_title", description = "根据职位名称模糊搜索人员")
     public List<Person> searchByJobTitle(String jobTitleQuery) {
-        if (jobTitleQuery == null || jobTitleQuery.isBlank()) {
-            log.debug("Search by job title skipped due to blank query.");
-            return Collections.emptyList();
-        }
-        String lowerCaseQuery = jobTitleQuery.toLowerCase();
-        List<Person> results = personStore.values().stream()
-                .filter(person -> person.jobTitle() != null && person.jobTitle().toLowerCase().contains(lowerCaseQuery))
-                .collect(Collectors.toList());
-        log.debug("Search by job title '{}' found {} results.", jobTitleQuery, results.size());
-        return Collections.unmodifiableList(results);
+        if (!StringUtils.hasText(jobTitleQuery)) return Collections.emptyList();
+
+        String kw = jobTitleQuery.toLowerCase();
+        return personStore.values().stream()
+                .filter(p -> p.jobTitle() != null && p.jobTitle().toLowerCase().contains(kw))
+                .collect(Collectors.toUnmodifiableList());
     }
 
     @Override
-    @Tool(
-        name = "ps_filter_by_sex",
-        description = "Filters Persons by sex (case-insensitive)."
-    )
+    @Tool(name = "ps_filter_by_sex", description = "根据性别筛选人员")
     public List<Person> filterBySex(String sex) {
-        if (sex == null || sex.isBlank()) {
-             log.debug("Filter by sex skipped due to blank filter.");
-            return Collections.emptyList();
-        }
-        List<Person> results = personStore.values().stream()
-                .filter(person -> person.sex() != null && person.sex().equalsIgnoreCase(sex))
-                .collect(Collectors.toList());
-        log.debug("Filter by sex '{}' found {} results.", sex, results.size());
-        return Collections.unmodifiableList(results);
+        if (!StringUtils.hasText(sex)) return Collections.emptyList();
+
+        return personStore.values().stream()
+                .filter(p -> p.sex() != null && p.sex().equalsIgnoreCase(sex))
+                .collect(Collectors.toUnmodifiableList());
     }
 
     @Override
-    @Tool(
-        name = "ps_filter_by_age",
-        description = "Filters Persons by age."
-    )
+    @Tool(name = "ps_filter_by_age", description = "根据年龄筛选人员")
     public List<Person> filterByAge(int age) {
-         if (age < 0) {
-            log.debug("Filter by age skipped due to negative age: {}", age);
-            return Collections.emptyList(); // Or throw IllegalArgumentException based on requirements
-        }
-        List<Person> results = personStore.values().stream()
-                .filter(person -> person.age() == age)
-                .collect(Collectors.toList());
-        log.debug("Filter by age {} found {} results.", age, results.size());
-        return Collections.unmodifiableList(results);
-    }
+        if (age < 0) return Collections.emptyList();
 
+        return personStore.values().stream()
+                .filter(p -> p.age() == age)
+                .collect(Collectors.toUnmodifiableList());
+    }
 }
