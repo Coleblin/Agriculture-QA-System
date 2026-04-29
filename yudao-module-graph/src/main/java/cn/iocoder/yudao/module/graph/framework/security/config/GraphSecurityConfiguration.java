@@ -1,15 +1,11 @@
 package cn.iocoder.yudao.module.graph.framework.security.config;
 
 import cn.iocoder.yudao.framework.security.config.AuthorizeRequestsCustomizer;
-import jakarta.annotation.Resource;
-import org.springframework.ai.mcp.server.common.autoconfigure.properties.McpServerSseProperties;
-import org.springframework.ai.mcp.server.common.autoconfigure.properties.McpServerStreamableHttpProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer;
-
-import java.util.Optional;
+import org.springframework.web.client.RestTemplate;
 
 /**
  * Graph 模块的 Security 配置
@@ -17,23 +13,25 @@ import java.util.Optional;
 @Configuration(value = "graphSecurityConfiguration", proxyBeanMethods = false)
 public class GraphSecurityConfiguration {
 
-    @Resource
-    private Optional<McpServerSseProperties> mcpServerSseProperties;
-    @Resource
-    private Optional<McpServerStreamableHttpProperties> mcpServerStreamableHttpProperties;
+    /**
+     * 注入 RestTemplate（给你的实体关系接口调用用）
+     */
+    @Bean
+    public RestTemplate restTemplate() {
+        return new RestTemplate();
+    }
 
+    /**
+     * 权限配置：放开 graph 模块的接口
+     */
     @Bean
     public AuthorizeRequestsCustomizer graphAuthorizeRequestsCustomizer() {
         return new AuthorizeRequestsCustomizer() {
 
             @Override
             public void customize(AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry registry) {
-                mcpServerSseProperties.ifPresent(properties -> {
-                    registry.requestMatchers(properties.getSseEndpoint()).permitAll();
-                    registry.requestMatchers(properties.getSseMessageEndpoint()).permitAll();
-                });
-                mcpServerStreamableHttpProperties.ifPresent(properties ->
-                        registry.requestMatchers(properties.getMcpEndpoint()).permitAll());
+                // 放行你的实体关系接口
+                registry.requestMatchers("/admin-api/graph/map/**").permitAll();
             }
 
         };
