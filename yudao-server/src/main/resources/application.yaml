@@ -66,6 +66,8 @@ flowable:
 # MyBatis Plus 的配置项
 mybatis-plus:
   configuration:
+    cache-enabled: false
+    local-cache-scope: statement
     map-underscore-to-camel-case: true # 虽然默认为 true ，但是还是显示去指定下。
   global-config:
     db-config:

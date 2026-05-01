@@ -108,7 +108,7 @@ public class GraphChatConversationController {
     @DeleteMapping("/delete-by-admin")
     @Parameter(name = "id", required = true, description = "对话编号", example = "1024")
     @PreAuthorize("@ss.hasPermission('graph:chat-conversation:delete')")
-    public CommonResult<Boolean> deleteChatConversationByAdmin(@RequestParam("id") Long id) {
+    public CommonResult<Boolean> deleteChatConversationByGraph(@RequestParam("id") Long id) {
         chatConversationService.deleteChatConversationByAdmin(id);
         return success(true);
     }

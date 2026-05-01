@@ -15,9 +15,11 @@ import cn.iocoder.yudao.module.graph.dal.dataobject.chat.GraphChatConversationDO
 import cn.iocoder.yudao.module.graph.dal.dataobject.chat.GraphChatMessageDO;
 import cn.iocoder.yudao.module.graph.dal.mysql.chat.GraphChatMessageMapper;
 import cn.iocoder.yudao.module.graph.enums.ErrorCodeConstants;
+import cn.iocoder.yudao.module.graph.service.auth.GraphAuthService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 
@@ -32,19 +34,22 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 @Service
 @Slf4j
 public class GraphChatMessageServiceImpl implements GraphChatMessageService {
-
+    @Resource
+    private GraphAuthService graphAuthService;
     @Resource
     private GraphChatMessageMapper chatMessageMapper;
-
     @Resource
     private GraphChatConversationService chatConversationService;
 
     private static final String AI_API_URL = "http://127.0.0.1:8000/api/qa/";
 
-
+    // ======================== 发送消息 ========================
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
     public GraphChatMessageSendRespVO sendMessage(GraphChatMessageSendReqVO sendReqVO, Long userId) {
+        // 游客次数校验（和接口方法名完全对齐，解决方法找不到报错）
+        graphAuthService.checkVisitorChatLimit(userId);
+
         GraphChatConversationDO conversation = chatConversationService.validateChatConversationExists(sendReqVO.getConversationId());
         if (ObjUtil.notEqual(conversation.getUserId(), userId)) {
             throw exception(ErrorCodeConstants.CHAT_CONVERSATION_NOT_EXISTS);
@@ -54,7 +59,6 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
                 conversation.getId(), userId, "user", sendReqVO.getContent(), sendReqVO.getUseContext()
         );
 
-        // 调用 AI（已修复）
         String answer = callAiApi(sendReqVO.getContent());
 
         GraphChatMessageDO assistantMessage = createChatMessage(
@@ -66,10 +70,13 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
                 .setReceive(BeanUtils.toBean(assistantMessage, GraphChatMessageSendRespVO.Message.class));
     }
 
-
+    // ======================== 流式消息 ========================
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(propagation = Propagation.NEVER)
     public Flux<String> sendStreamMessage(GraphChatMessageSendReqVO sendReqVO, Long userId) {
+        // 游客次数校验
+        graphAuthService.checkVisitorChatLimit(userId);
+
         GraphChatConversationDO conversation = chatConversationService.validateChatConversationExists(sendReqVO.getConversationId());
         if (ObjUtil.notEqual(conversation.getUserId(), userId)) {
             throw exception(ErrorCodeConstants.CHAT_CONVERSATION_NOT_EXISTS);
@@ -83,7 +90,6 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
         return Flux.create(emitter -> {
             try {
                 String answer = callAiApi(sendReqVO.getContent());
-
                 for (char c : answer.toCharArray()) {
                     emitter.next(String.valueOf(c));
                     full.append(c);
@@ -91,6 +97,7 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
 
                 assistantMessage.setContent(full.toString());
                 assistantMessage.setKgAnswer(full.toString());
+                assistantMessage.setUpdateTime(LocalDateTime.now());
                 chatMessageMapper.updateById(assistantMessage);
 
                 emitter.complete();
@@ -102,16 +109,14 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
         });
     }
 
+    // ======================== AI接口调用（解决HttpResponse资源泄漏警告） ========================
     private String callAiApi(String question) {
-        try {
-            JSONObject body = new JSONObject();
-            body.set("question", question);
-
-            HttpResponse response = HttpRequest.post(AI_API_URL)
-                    .header("Content-Type", "application/json")
-                    .timeout(30000)
-                    .body(body.toString())
-                    .execute();
+        // 用try-with-resources自动释放http连接，解决资源泄漏警告
+        try (HttpResponse response = HttpRequest.post(AI_API_URL)
+                .header("Content-Type", "application/json")
+                .timeout(30000)
+                .body(JSONUtil.createObj().set("question", question).toString())
+                .execute()) {
 
             String bodyStr = response.body();
             log.info("AI 返回原始结果：{}", bodyStr);
@@ -120,18 +125,12 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
             if (result.getInt("code") != 200) {
                 return "AI 报错：" + result.getStr("msg");
             }
-
             JSONObject data = result.getJSONObject("data");
             if (data == null) {
                 return "未找到答案";
             }
-
             Object answerObj = data.get("answer");
-            if (answerObj == null) {
-                return "暂无答案";
-            }
-
-            return answerObj.toString();
+            return answerObj == null ? "暂无答案" : answerObj.toString();
 
         } catch (Exception e) {
             log.error("AI 接口调用失败", e);
@@ -144,7 +143,9 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
         return chatMessageMapper.selectListByConversationId(conversationId);
     }
 
+    // ======================== 删除消息 ========================
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
     public void deleteChatMessage(Long id, Long userId) {
         GraphChatMessageDO message = chatMessageMapper.selectById(id);
         if (message == null || ObjUtil.notEqual(message.getUserId(), userId)) {
@@ -154,6 +155,7 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
     public void deleteChatMessageByConversationId(Long conversationId, Long userId) {
         List<GraphChatMessageDO> messages = chatMessageMapper.selectListByConversationId(conversationId);
         if (CollUtil.isEmpty(messages) || ObjUtil.notEqual(messages.get(0).getUserId(), userId)) {
@@ -163,6 +165,7 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
     public void deleteChatMessageByAdmin(Long id) {
         GraphChatMessageDO message = chatMessageMapper.selectById(id);
         if (message == null) {
@@ -190,6 +193,7 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
         message.setContent(content);
         message.setUseContext(useContext);
         message.setCreateTime(LocalDateTime.now());
+        message.setUpdateTime(LocalDateTime.now());
         chatMessageMapper.insert(message);
         return message;
     }

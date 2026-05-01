@@ -109,7 +109,7 @@ public class GraphChatMessageController {
     @Operation(summary = "管理员删除消息")
     @DeleteMapping("/delete-by-admin")
     @PreAuthorize("@ss.hasPermission('graph:chat-message:delete')")
-    public CommonResult<Boolean> deleteChatMessageByAdmin(@RequestParam("id") Long id) {
+    public CommonResult<Boolean> deleteChatMessageByGraph(@RequestParam("id") Long id) {
         chatMessageService.deleteChatMessageByAdmin(id);
         return success(true);
     }
