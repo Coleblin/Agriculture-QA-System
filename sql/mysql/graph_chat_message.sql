@@ -11,7 +11,7 @@
  Target Server Version : 90600 (9.6.0)
  File Encoding         : 65001
 
- Date: 25/04/2026 22:49:02
+ Date: 01/05/2026 23:20:31
 */
 
 SET NAMES utf8mb4;
@@ -41,6 +41,6 @@ CREATE TABLE `graph_chat_message` (
   `tenant_id` bigint DEFAULT NULL COMMENT '租户编号',
   PRIMARY KEY (`id`) USING BTREE,
   KEY `idx_conversation_id` (`conversation_id`) COMMENT '对话ID索引（加速查询对话历史）'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='知识图谱问答消息表';
+) ENGINE=InnoDB AUTO_INCREMENT=73 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='知识图谱问答消息表';
 
 SET FOREIGN_KEY_CHECKS = 1;
