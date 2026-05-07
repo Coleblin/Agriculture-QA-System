@@ -6,7 +6,7 @@ import cn.iocoder.yudao.module.graph.controller.admin.auth.vo.GraphAuthRespVO;
 import cn.iocoder.yudao.module.graph.controller.admin.auth.vo.GraphLoginReqVO;
 import cn.iocoder.yudao.module.graph.controller.admin.auth.vo.GraphRegisterReqVO;
 import cn.iocoder.yudao.module.graph.dal.dataobject.chat.GraphChatMessageDO;
-import cn.iocoder.yudao.module.graph.dal.dataobject.permission.GraphUserRoleDO;
+import cn.iocoder.yudao.module.graph.dal.dataobject.permission.GraphUserRoleDO;   // 新增
 import cn.iocoder.yudao.module.graph.dal.dataobject.user.GraphUserDO;
 import cn.iocoder.yudao.module.graph.dal.mysql.chat.GraphChatMessageMapper;
 import cn.iocoder.yudao.module.graph.dal.mysql.permission.GraphUserRoleMapper;
@@ -17,7 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
-
 @Service
 public class GraphAuthServiceImpl implements GraphAuthService {
 
@@ -49,7 +48,7 @@ public class GraphAuthServiceImpl implements GraphAuthService {
         user.setNickname("游客用户");
         user.setStatus(0);
         user.setTenantId(TENANT_ID);
-        user.setDeleted(false);
+        user.setDeleted(0);
         graphUserMapper.insert(user);
 
         GraphUserRoleDO userRole = new GraphUserRoleDO();
@@ -64,10 +63,17 @@ public class GraphAuthServiceImpl implements GraphAuthService {
                 .build();
     }
 
+// GraphAuthServiceImpl.java - 修改登录和注册方法
+
     // ====================== 登录 ======================
     @Override
     public GraphAuthRespVO login(GraphLoginReqVO reqVO) {
-        GraphUserDO user = graphUserMapper.selectOne("username", reqVO.getUsername());
+        // 使用 LambdaQueryWrapper 代替 selectOne
+        GraphUserDO user = graphUserMapper.selectOne(
+                new cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX<GraphUserDO>()
+                        .eq(GraphUserDO::getUsername, reqVO.getUsername())
+        );
+
         if (user == null) {
             throw new ServiceException(404, "账号不存在，请先注册");
         }
@@ -87,7 +93,12 @@ public class GraphAuthServiceImpl implements GraphAuthService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public GraphAuthRespVO register(GraphRegisterReqVO reqVO) {
-        GraphUserDO exist = graphUserMapper.selectOne("username", reqVO.getUsername());
+        // 使用 LambdaQueryWrapper 代替 selectOne
+        GraphUserDO exist = graphUserMapper.selectOne(
+                new cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX<GraphUserDO>()
+                        .eq(GraphUserDO::getUsername, reqVO.getUsername())
+        );
+
         if (exist != null) {
             throw new ServiceException(BAD_REQUEST.getCode(), "账号已存在");
         }
@@ -96,14 +107,16 @@ public class GraphAuthServiceImpl implements GraphAuthService {
         user.setUsername(reqVO.getUsername());
         user.setPassword(passwordEncoder.encode(reqVO.getPassword()));
         user.setNickname(reqVO.getNickname());
+        user.setEmail(reqVO.getEmail());
         user.setStatus(0);
         user.setTenantId(TENANT_ID);
-        user.setDeleted(false);
+        user.setDeleted(0);
         graphUserMapper.insert(user);
 
         GraphUserRoleDO userRole = new GraphUserRoleDO();
         userRole.setUserId(user.getId());
         userRole.setRoleId(DEFAULT_ROLE_ID);
+        userRole.setTenantId(TENANT_ID);
         graphUserRoleMapper.insert(userRole);
 
         return GraphAuthRespVO.builder()
@@ -112,7 +125,6 @@ public class GraphAuthServiceImpl implements GraphAuthService {
                 .visitor(0)
                 .build();
     }
-
     // ====================== 游客 3 次限制 ======================
     @Override
     public void checkVisitorChatLimit(Long userId) {

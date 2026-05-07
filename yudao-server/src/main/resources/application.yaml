@@ -355,3 +355,8 @@ yudao:
       type: redis # 消息总线的类型
 
 debug: false
+graph:
+  token:
+    url: http://localhost:48080
+    client-id: yudao
+    client-secret: test

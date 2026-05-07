@@ -43,7 +43,6 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
     private GraphChatMessageMapper chatMessageMapper;
     @Resource
     private GraphChatConversationService chatConversationService;
-
     private static final String AI_API_URL = "http://127.0.0.1:8000/api/qa/";
 
     // ======================== 发送消息 ========================
@@ -51,47 +50,39 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
     public GraphChatMessageSendRespVO sendMessage(GraphChatMessageSendReqVO sendReqVO, Long userId) {
 //        graphAuthService.checkVisitorChatLimit(userId);
-
         GraphChatConversationDO conversation = chatConversationService.validateChatConversationExists(sendReqVO.getConversationId());
         if (ObjUtil.notEqual(conversation.getUserId(), userId)) {
             throw exception(ErrorCodeConstants.CHAT_CONVERSATION_NOT_EXISTS);
         }
-
         GraphChatMessageDO userMessage = createChatMessage(
                 conversation.getId(), userId, "user", sendReqVO.getContent(), sendReqVO.getUseContext()
         );
-
         AiApiResult aiResult = callAiApi(sendReqVO.getContent());
-
         GraphChatMessageDO assistantMessage = createChatMessage(
                 conversation.getId(), userId, "system", aiResult.getAnswerText(), sendReqVO.getUseContext()
         );
         // 保存图谱数据（假设 DO 中有 graph 字段）
         assistantMessage.setGraph(aiResult.getGraphJson());
         chatMessageMapper.updateById(assistantMessage);
-
         return new GraphChatMessageSendRespVO()
                 .setSend(BeanUtils.toBean(userMessage, GraphChatMessageSendRespVO.Message.class))
                 .setReceive(BeanUtils.toBean(assistantMessage, GraphChatMessageSendRespVO.Message.class));
     }
+
     // ======================== 流式消息 ========================
     @Override
     @Transactional(propagation = Propagation.NEVER)
     public Flux<String> sendStreamMessage(GraphChatMessageSendReqVO sendReqVO, Long userId) {
         graphAuthService.checkVisitorChatLimit(userId);
-
         GraphChatConversationDO conversation = chatConversationService.validateChatConversationExists(sendReqVO.getConversationId());
         if (ObjUtil.notEqual(conversation.getUserId(), userId)) {
             throw exception(ErrorCodeConstants.CHAT_CONVERSATION_NOT_EXISTS);
         }
-
         createChatMessage(conversation.getId(), userId, "user", sendReqVO.getContent(), sendReqVO.getUseContext());
         GraphChatMessageDO assistantMessage = createChatMessage(
                 conversation.getId(), userId, "system", "", sendReqVO.getUseContext()
         );
-
         StringBuffer full = new StringBuffer();
-
         return Flux.create(emitter -> {
             try {
                 AiApiResult aiResult = callAiApi(sendReqVO.getContent());
@@ -100,13 +91,11 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
                     emitter.next(String.valueOf(c));
                     full.append(c);
                 }
-
                 assistantMessage.setContent(full.toString());
                 assistantMessage.setKgAnswer(full.toString());
                 assistantMessage.setGraph(aiResult.getGraphJson());   // 保存图谱
                 assistantMessage.setUpdateTime(LocalDateTime.now());
                 chatMessageMapper.updateById(assistantMessage);
-
                 emitter.complete();
             } catch (Exception e) {
                 log.error("流式异常", e);
@@ -115,6 +104,7 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
             }
         });
     }
+
     // ======================== AI接口调用（解决HttpResponse资源泄漏警告） ========================
     // 定义 AI 返回结果对象（内部类或独立类）
     @Data
@@ -130,20 +120,16 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
                 .timeout(30000)
                 .body(JSONUtil.createObj().set("question", question).toString())
                 .execute()) {
-
             String bodyStr = response.body();
             log.info("AI 返回原始结果：{}", bodyStr);
             JSONObject result = JSONUtil.parseObj(bodyStr);
-
             if (result.getInt("code") != 200) {
                 return new AiApiResult("AI 报错：" + result.getStr("msg"), null);
             }
-
             JSONObject data = result.getJSONObject("data");
             if (data == null) {
                 return new AiApiResult("未找到答案", null);
             }
-
             // 解析 answer 数组，转为逗号分隔的字符串
             Object answerObj = data.get("answer");
             String answerText;
@@ -157,11 +143,9 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
             } else {
                 answerText = "暂无答案";
             }
-
             // 解析 graph 数组，转为 JSON 字符串（可直接存入数据库 TEXT 字段）
             Object graphObj = data.get("graph");
             String graphJson = (graphObj != null) ? JSONUtil.toJsonStr(graphObj) : null;
-
             return new AiApiResult(answerText, graphJson);
         } catch (Exception e) {
             log.error("AI 接口调用失败", e);

@@ -32,7 +32,6 @@ import static cn.iocoder.yudao.module.graph.enums.ErrorCodeConstants.CHAT_CONVER
 public class GraphChatConversationServiceImpl implements GraphChatConversationService {
     @Resource
     private GraphChatConversationMapper chatConversationMapper;
-
     @Resource
     private GraphChatMessageMapper chatMessageMapper;
 
@@ -96,7 +95,6 @@ public class GraphChatConversationServiceImpl implements GraphChatConversationSe
     public void deleteChatConversationMyByUnpinned(Long userId) {
         List<GraphChatConversationDO> list = chatConversationMapper.selectListByUserIdAndPinned(userId, false);
         if (CollUtil.isEmpty(list)) return;
-
         List<Long> ids = convertList(list, GraphChatConversationDO::getId);
         chatMessageMapper.delete(new LambdaQueryWrapperX<GraphChatMessageDO>()
                 .in(GraphChatMessageDO::getConversationId, ids));

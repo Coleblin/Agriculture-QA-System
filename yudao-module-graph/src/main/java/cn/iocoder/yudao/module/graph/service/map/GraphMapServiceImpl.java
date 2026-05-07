@@ -12,9 +12,7 @@ import javax.annotation.Resource;
 @Slf4j
 @Service
 public class GraphMapServiceImpl implements GraphMapService {
-
     private static final String DJANGO_API_URL = "http://127.0.0.1:8000/api/entity/search/";
-
     @Resource
     private ObjectMapper objectMapper;
 
@@ -24,16 +22,12 @@ public class GraphMapServiceImpl implements GraphMapService {
             // ====================== 【关键】使用 Hutool 发送请求 ======================
             String url = DJANGO_API_URL + "?user_text=" + entityName;
             log.info("调用图谱接口：{}", url);
-
             HttpResponse response = HttpRequest.get(url)
                     .timeout(30000)
                     .execute();
-
             String resp = response.body();
             log.info("Python 返回：{}", resp);
-
             return objectMapper.readValue(resp, GraphMapRespVo.class);
-
         } catch (Exception e) {
             log.error("调用图谱接口失败", e);
             throw new RuntimeException("图谱接口调用失败：" + e.getMessage());
