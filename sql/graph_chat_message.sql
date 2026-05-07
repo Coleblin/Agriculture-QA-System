@@ -36,6 +36,7 @@ CREATE TABLE `graph_chat_message` (
   `graph` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT '存储图谱 JSON（实体、关系、实体类型等）',
   `create_time` datetime DEFAULT NULL COMMENT '创建时间',
   `update_time` datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `tenant_id` bigint NOT NULL DEFAULT 1 COMMENT '租户编号' AFTER `id`;,
   PRIMARY KEY (`id`) USING BTREE,
   KEY `idx_conversation_id` (`conversation_id`) COMMENT '对话ID索引（加速查询对话历史）'
 ) ENGINE=InnoDB AUTO_INCREMENT=73 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='知识图谱问答消息表';

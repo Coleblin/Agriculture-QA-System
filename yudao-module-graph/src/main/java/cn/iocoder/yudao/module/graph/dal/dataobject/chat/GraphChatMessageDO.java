@@ -19,6 +19,7 @@ public class GraphChatMessageDO {
 
     @TableId(type = IdType.AUTO)   // 对应 AUTO_INCREMENT
     private Long id;
+    private Long tenantId;
 
     private Long conversationId;
     private Long userId;
