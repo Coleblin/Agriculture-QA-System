@@ -109,7 +109,6 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
 
                 // 批量更新助手消息完整内容
                 assistantMessage.setContent(fullAnswer.toString());
-                assistantMessage.setKgAnswer(fullAnswer.toString());
                 assistantMessage.setGraph(aiResult.getGraphJson());
                 assistantMessage.setUpdateTime(LocalDateTime.now());
 

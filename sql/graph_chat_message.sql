@@ -11,7 +11,7 @@
  Target Server Version : 90600 (9.6.0)
  File Encoding         : 65001
 
- Date: 02/05/2026 14:53:23
+ Date: 10/05/2026 17:45:00
 */
 
 SET NAMES utf8mb4;
@@ -27,18 +27,11 @@ CREATE TABLE `graph_chat_message` (
   `user_id` bigint NOT NULL COMMENT '用户编号',
   `type` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '消息类型：user-用户问题 / system-系统回答',
   `content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '消息内容：用户问题 或 最终自然语言答案',
-  `use_context` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否携带上下文',
-  `parsed_entity` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '解析出的实体（如“张三”）',
-  `parsed_relation` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '解析出的关系（如“父亲”）',
-  `cypher_query` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT '生成的 Neo4j Cypher 查询语句',
-  `kg_answer` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT '知识图谱返回的原始答案',
-  `response_time_ms` int DEFAULT NULL COMMENT '接口响应耗时（毫秒）',
   `graph` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT '存储图谱 JSON（实体、关系、实体类型等）',
   `create_time` datetime DEFAULT NULL COMMENT '创建时间',
   `update_time` datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  `tenant_id` bigint NOT NULL DEFAULT 1 COMMENT '租户编号' AFTER `id`;,
   PRIMARY KEY (`id`) USING BTREE,
   KEY `idx_conversation_id` (`conversation_id`) COMMENT '对话ID索引（加速查询对话历史）'
-) ENGINE=InnoDB AUTO_INCREMENT=73 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='知识图谱问答消息表';
+) ENGINE=InnoDB AUTO_INCREMENT=87 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='知识图谱问答消息表';
 
 SET FOREIGN_KEY_CHECKS = 1;

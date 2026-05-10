@@ -19,20 +19,11 @@ public class GraphChatMessageDO {
 
     @TableId(type = IdType.AUTO)   // 对应 AUTO_INCREMENT
     private Long id;
-    private Long tenantId;
 
     private Long conversationId;
     private Long userId;
     private String type;
     private String content;
-    private Boolean useContext;
-
-    // 知识图谱专属字段
-    private String parsedEntity;
-    private String parsedRelation;
-    private String cypherQuery;
-    private String kgAnswer;
-    private Integer responseTimeMs;
     private String graph;           // 存储图谱 JSON
 
     // 时间字段
