@@ -28,18 +28,8 @@ public class GraphChatMessageSendRespVO {
         @Schema(description = "聊天内容", required = true, example = "你好，你好啊")
         private String content;
 
-        // ======================== 知识图谱专属字段（仅接收消息有） ========================
-        @Schema(description = "解析出的实体", example = "张三")
-        private String parsedEntity;
-
-        @Schema(description = "解析出的关系", example = "父亲")
-        private String parsedRelation;
-
-        @Schema(description = "知识图谱返回的原始答案", example = "李四")
-        private String kgAnswer;
-
-        @Schema(description = "接口响应耗时（毫秒）", example = "120")
-        private Integer responseTimeMs;
+        @Schema(description = "渲染图表")
+        private String graph;
 
         @Schema(description = "创建时间", required = true)
         private LocalDateTime createTime;

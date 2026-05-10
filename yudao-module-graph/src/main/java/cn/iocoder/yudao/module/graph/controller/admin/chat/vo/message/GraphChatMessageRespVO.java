@@ -24,24 +24,8 @@ public class GraphChatMessageRespVO {
     @Schema(description = "聊天内容", required = true, example = "你好，你好啊")
     private String content;
 
-    @Schema(description = "是否携带上下文", required = true, example = "true")
-    private Boolean useContext;
-
-    // ======================== 知识图谱专属字段 ========================
-    @Schema(description = "解析出的实体", example = "张三")
-    private String parsedEntity;
-
-    @Schema(description = "解析出的关系", example = "父亲")
-    private String parsedRelation;
-
-    @Schema(description = "生成的 Neo4j Cypher 查询语句", example = "MATCH (p:Person {name: '张三'}) RETURN p")
-    private String cypherQuery;
-
-    @Schema(description = "知识图谱返回的原始答案", example = "李四")
-    private String kgAnswer;
-
-    @Schema(description = "接口响应耗时（毫秒）", example = "120")
-    private Integer responseTimeMs;
+    @Schema(description = "图谱 JSON 字符串", example = "[]")
+    private String graph;
 
     @Schema(description = "创建时间", required = true, example = "2026-04-25 20:00:00")
     private LocalDateTime createTime;

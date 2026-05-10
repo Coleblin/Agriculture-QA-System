@@ -56,20 +56,17 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
 
         // 保存用户消息
         GraphChatMessageDO userMessage = createChatMessage(
-                conversation.getId(), userId, "user", sendReqVO.getContent(), sendReqVO.getUseContext()
+                conversation.getId(), userId, "user", sendReqVO.getContent()
         );
 
         // 调用 AI 接口
         AiApiResult aiResult = callAiApi(sendReqVO.getContent());
         // 保存助手消息
         GraphChatMessageDO assistantMessage = createChatMessage(
-                conversation.getId(), userId, "system", aiResult.getAnswerText(), sendReqVO.getUseContext()
+                conversation.getId(), userId, "system", aiResult.getAnswerText()
         );
-        // 更新图谱JSON（如有）
-        if (aiResult.getGraphJson() != null) {
-            assistantMessage.setGraph(aiResult.getGraphJson());
-            chatMessageMapper.updateById(assistantMessage);
-        }
+        assistantMessage.setGraph(aiResult.getGraphJson());
+        chatMessageMapper.updateById(assistantMessage);
 
         // 还原原有VO结构，解决set方法不存在的报错
         return new GraphChatMessageSendRespVO()
@@ -88,11 +85,11 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
         }
 
         // 保存用户消息
-        createChatMessage(conversation.getId(), userId, "user", sendReqVO.getContent(), sendReqVO.getUseContext());
+        createChatMessage(conversation.getId(), userId, "user", sendReqVO.getContent());
 
         // 创建临时助手消息（后续更新内容）
         GraphChatMessageDO assistantMessage = createChatMessage(
-                conversation.getId(), userId, "system", "", sendReqVO.getUseContext()
+                conversation.getId(), userId, "system", ""
         );
 
         // 修复StringBuffer符号解析报错，改用StringBuilder（单线程场景更高效，JDK原生支持无需额外导包）
@@ -234,13 +231,12 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
 
     // ======================== 私有辅助方法 ========================
     private GraphChatMessageDO createChatMessage(Long conversationId, Long userId,
-                                                 String type, String content, Boolean useContext) {
+                                                 String type, String content) {
         GraphChatMessageDO message = new GraphChatMessageDO();
         message.setConversationId(conversationId);
         message.setUserId(userId);
         message.setType(type);
         message.setContent(content);
-        message.setUseContext(useContext);
         message.setCreateTime(LocalDateTime.now());
         message.setUpdateTime(LocalDateTime.now());
 
