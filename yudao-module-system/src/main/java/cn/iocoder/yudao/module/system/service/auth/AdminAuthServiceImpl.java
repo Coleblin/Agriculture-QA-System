@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.system.api.social.dto.SocialUserRespDTO;
 import cn.iocoder.yudao.module.system.controller.admin.auth.vo.*;
 import cn.iocoder.yudao.module.system.convert.auth.AuthConvert;
 import cn.iocoder.yudao.module.system.dal.dataobject.oauth2.OAuth2AccessTokenDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.permission.UserRoleDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
 import cn.iocoder.yudao.module.system.enums.logger.LoginLogTypeEnum;
 import cn.iocoder.yudao.module.system.enums.logger.LoginResultEnum;
@@ -29,6 +30,8 @@ import cn.iocoder.yudao.module.system.service.user.AdminUserService;
 import com.anji.captcha.model.common.ResponseModel;
 import com.anji.captcha.model.vo.CaptchaVO;
 import com.anji.captcha.service.CaptchaService;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
 import jakarta.validation.Validator;
@@ -37,7 +40,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import cn.iocoder.yudao.module.system.dal.mysql.permission.UserRoleMapper;
 
+import java.util.List;
 import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -69,6 +74,8 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     private CaptchaService captchaService;
     @Resource
     private SmsCodeApi smsCodeApi;
+    @Resource
+    private UserRoleMapper userRoleMapper;
 
     /**
      * 验证码的开关，默认为 true
@@ -113,7 +120,12 @@ public class AdminAuthServiceImpl implements AdminAuthService {
                     reqVO.getSocialType(), reqVO.getSocialCode(), reqVO.getSocialState()));
         }
         // 创建 Token 令牌，记录登录日志
-        return createTokenAfterLoginSuccess(user.getId(), reqVO.getUsername(), LoginLogTypeEnum.LOGIN_USERNAME);
+        AuthLoginRespVO respVO = createTokenAfterLoginSuccess(user.getId(), reqVO.getUsername(), LoginLogTypeEnum.LOGIN_USERNAME);
+
+        // 判断是否是管理员，并设置返回字段
+        fillUserTypeAndRedirectUrl(respVO, user.getId());
+
+        return respVO;
     }
 
     @Override
@@ -146,7 +158,12 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         }
 
         // 创建 Token 令牌，记录登录日志
-        return createTokenAfterLoginSuccess(user.getId(), reqVO.getMobile(), LoginLogTypeEnum.LOGIN_MOBILE);
+        AuthLoginRespVO respVO = createTokenAfterLoginSuccess(user.getId(), reqVO.getMobile(), LoginLogTypeEnum.LOGIN_MOBILE);
+
+        // 判断是否是管理员，并设置返回字段
+        fillUserTypeAndRedirectUrl(respVO, user.getId());
+
+        return respVO;
     }
 
     private void createLoginLog(Long userId, String username,
@@ -184,7 +201,12 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         }
 
         // 创建 Token 令牌，记录登录日志
-        return createTokenAfterLoginSuccess(user.getId(), user.getUsername(), LoginLogTypeEnum.LOGIN_SOCIAL);
+        AuthLoginRespVO respVO = createTokenAfterLoginSuccess(user.getId(), user.getUsername(), LoginLogTypeEnum.LOGIN_SOCIAL);
+
+        // 判断是否是管理员，并设置返回字段
+        fillUserTypeAndRedirectUrl(respVO, user.getId());
+
+        return respVO;
     }
 
     @VisibleForTesting
@@ -274,7 +296,13 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         Long userId = userService.registerUser(registerReqVO);
 
         // 3. 创建 Token 令牌，记录登录日志
-        return createTokenAfterLoginSuccess(userId, registerReqVO.getUsername(), LoginLogTypeEnum.LOGIN_USERNAME);
+        AuthLoginRespVO respVO = createTokenAfterLoginSuccess(userId, registerReqVO.getUsername(), LoginLogTypeEnum.LOGIN_USERNAME);
+
+        // 注册的用户默认为普通用户（没有管理员角色），设置普通用户跳转
+        respVO.setUserType("NORMAL");
+        respVO.setRedirectUrl("/home");
+
+        return respVO;
     }
 
     @VisibleForTesting
@@ -302,5 +330,43 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         );
 
         userService.updateUserPassword(userByMobile.getId(), reqVO.getPassword());
+    }
+
+    // ========== 新增私有方法（使用 PermissionService） ==========
+
+    /**
+     * 判断用户是否拥有管理员角色
+     * 管理员角色的编码通常为 "super_admin" 或 "admin"
+     *
+     * @param userId 用户ID
+     * @return true-是管理员，false-不是管理员
+     */
+    private boolean hasAdminRole(Long userId) {
+        // 查询用户关联的角色ID列表
+        List<UserRoleDO> userRoles = userRoleMapper.selectList(
+                new LambdaQueryWrapper<UserRoleDO>()
+                        .eq(UserRoleDO::getUserId, userId)
+        );
+        if (CollectionUtils.isEmpty(userRoles)) {
+            return false;
+        }
+        return userRoles.stream().anyMatch(ur -> ur.getRoleId() == 1L);
+    }
+
+    /**
+     * 根据用户角色填充返回 VO 中的 userType 和 redirectUrl
+     *
+     * @param respVO 登录响应 VO
+     * @param userId 用户ID
+     */
+    private void fillUserTypeAndRedirectUrl(AuthLoginRespVO respVO, Long userId) {
+        boolean isAdmin = hasAdminRole(userId);
+        if (isAdmin) {
+            respVO.setUserType("ADMIN");
+            respVO.setRedirectUrl("/admin");   // 管理员跳转到后台管理首页
+        } else {
+            respVO.setUserType("NORMAL");
+            respVO.setRedirectUrl("/home");    // 普通用户跳转到前台首页
+        }
     }
 }

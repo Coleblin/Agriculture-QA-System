@@ -27,4 +27,10 @@ public class AuthLoginRespVO {
     @Schema(description = "过期时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime expiresTime;
 
+    @Schema(description = "用户类型：ADMIN-管理员，NORMAL-普通用户", example = "ADMIN")
+    private String userType;
+
+    @Schema(description = "前端跳转地址", example = "/admin/dashboard")
+    private String redirectUrl;
+
 }
