@@ -26,4 +26,13 @@ public class AuthRegisterReqVO extends CaptchaVerificationReqVO {
     @NotEmpty(message = "密码不能为空")
     @Length(min = 4, max = 16, message = "密码长度为 4-16 位")
     private String password;
+
+    @Schema(description = "电话", requiredMode = Schema.RequiredMode.REQUIRED, example = "123456")
+    @NotEmpty(message = "电话不能为空")
+    @Length(min = 11, max = 11, message = "手机号必须是11位")
+    private String mobile;
+
+    @Schema(description = "邮箱", requiredMode = Schema.RequiredMode.REQUIRED, example = "123456")
+    @NotEmpty(message = "邮箱不能为空")
+    private String email;
 }

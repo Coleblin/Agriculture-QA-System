@@ -93,4 +93,6 @@ public class AdminUserDO extends TenantBaseDO {
      */
     private LocalDateTime loginDate;
 
+    private LocalDateTime createTime;
+
 }

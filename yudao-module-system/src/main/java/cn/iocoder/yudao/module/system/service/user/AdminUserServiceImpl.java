@@ -133,7 +133,7 @@ public class AdminUserServiceImpl implements AdminUserService {
             }
         });
         // 1.3 校验正确性
-        validateUserForCreateOrUpdate(null, registerReqVO.getUsername(), null, null, null, null);
+        validateUserForCreateOrUpdate(null, registerReqVO.getUsername(), registerReqVO.getMobile(), registerReqVO.getEmail(), null, null);
 
         // 2. 插入用户
         AdminUserDO user = BeanUtils.toBean(registerReqVO, AdminUserDO.class);
@@ -281,6 +281,10 @@ public class AdminUserServiceImpl implements AdminUserService {
     public AdminUserDO getUserByMobile(String mobile) {
         return userMapper.selectByMobile(mobile);
     }
+
+    public AdminUserDO getUserByEmail(String email){
+        return userMapper.selectByEmail(email);
+    };
 
     @Override
     public PageResult<AdminUserDO> getUserPage(UserPageReqVO reqVO) {
