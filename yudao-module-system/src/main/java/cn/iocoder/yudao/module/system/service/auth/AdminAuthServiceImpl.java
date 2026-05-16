@@ -287,23 +287,39 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         return UserTypeEnum.ADMIN;
     }
 
+    @Value("${yudao.user.default-role-id:2}")  // 默认普通用户角色ID
+    private Long defaultRoleId;
+
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public AuthLoginRespVO register(AuthRegisterReqVO registerReqVO) {
         // 1. 校验验证码
         validateCaptcha(registerReqVO);
 
-        // 2. 校验用户名是否已存在
+        // 2. 创建用户（插入 system_users 表）
         Long userId = userService.registerUser(registerReqVO);
 
-        // 3. 创建 Token 令牌，记录登录日志
+        // 3. 分配默认角色（插入 system_user_role 表）
+        UserRoleDO userRole = new UserRoleDO();
+        userRole.setUserId(userId);
+        userRole.setRoleId(defaultRoleId);
+        // 设置软删除标记（表默认值为 0，可省略）
+        userRole.setDeleted(false);
+        // 创建者、更新者可以通过 MyBatis-Plus 自动填充（如 MetaObjectHandler），
+        // 如果未配置自动填充，可手动设置为系统固定值，例如：
+         userRole.setCreator("1");
+        userRoleMapper.insert(userRole);
+
+        // 4. 创建 Token 令牌，记录登录日志
         AuthLoginRespVO respVO = createTokenAfterLoginSuccess(userId, registerReqVO.getUsername(), LoginLogTypeEnum.LOGIN_USERNAME);
 
-        // 注册的用户默认为普通用户（没有管理员角色），设置普通用户跳转
+        // 注册的用户默认为普通用户，设置跳转路径
         respVO.setUserType("NORMAL");
         respVO.setRedirectUrl("/home");
 
         return respVO;
     }
+
 
     @VisibleForTesting
     void validateCaptcha(AuthRegisterReqVO reqVO) {
@@ -331,26 +347,22 @@ public class AdminAuthServiceImpl implements AdminAuthService {
 
         userService.updateUserPassword(userByMobile.getId(), reqVO.getPassword());
     }
-
-    // ========== 新增私有方法（使用 PermissionService） ==========
+    
 
     /**
      * 判断用户是否拥有管理员角色
-     * 管理员角色的编码通常为 "super_admin" 或 "admin"
      *
      * @param userId 用户ID
      * @return true-是管理员，false-不是管理员
      */
     private boolean hasAdminRole(Long userId) {
-        // 查询用户关联的角色ID列表
         List<UserRoleDO> userRoles = userRoleMapper.selectList(
                 new LambdaQueryWrapper<UserRoleDO>()
                         .eq(UserRoleDO::getUserId, userId)
+                        .eq(UserRoleDO::getRoleId, 1L)
         );
-        if (CollectionUtils.isEmpty(userRoles)) {
-            return false;
-        }
-        return userRoles.stream().anyMatch(ur -> ur.getRoleId() == 1L);
+        log.info("用户ID={}, 查询到角色关联记录数={}", userId, userRoles.size());
+        return !CollectionUtils.isEmpty(userRoles);
     }
 
     /**
