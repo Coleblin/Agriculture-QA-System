@@ -91,7 +91,7 @@ public class GraphChatConversationController {
     // ==================== 管理后台接口（保留权限结构） ====================
     @GetMapping("/page")
     @Operation(summary = "获得对话分页", description = "用于【对话管理】菜单")
-    @PreAuthorize("@ss.hasPermission('graph:chat-conversation:query')")
+    @PreAuthorize("@graphSecurity.isAdmin()")
     public CommonResult<PageResult<GraphChatConversationRespVO>> getChatConversationPage(GraphChatConversationPageReqVO pageReqVO) {
         PageResult<GraphChatConversationDO> pageResult = chatConversationService.getChatConversationPage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
@@ -107,7 +107,7 @@ public class GraphChatConversationController {
     @Operation(summary = "管理员删除对话")
     @DeleteMapping("/delete-by-admin")
     @Parameter(name = "id", required = true, description = "对话编号", example = "1024")
-    @PreAuthorize("@ss.hasPermission('graph:chat-conversation:delete')")
+    @PreAuthorize("@graphSecurity.isAdmin()")
     public CommonResult<Boolean> deleteChatConversationByGraph(@RequestParam("id") Long id) {
         chatConversationService.deleteChatConversationByAdmin(id);
         return success(true);

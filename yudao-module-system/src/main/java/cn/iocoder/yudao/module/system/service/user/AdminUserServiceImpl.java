@@ -12,6 +12,9 @@ import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.framework.datapermission.core.util.DataPermissionUtils;
+import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
+import cn.iocoder.yudao.module.system.dal.dataobject.permission.UserRoleDO;
+import cn.iocoder.yudao.module.system.dal.mysql.permission.UserRoleMapper;
 import cn.iocoder.yudao.module.infra.api.config.ConfigApi;
 import cn.iocoder.yudao.module.system.controller.admin.auth.vo.AuthRegisterReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.user.vo.profile.UserProfileUpdatePasswordReqVO;
@@ -30,6 +33,7 @@ import cn.iocoder.yudao.module.system.service.dept.PostService;
 import cn.iocoder.yudao.module.system.service.oauth2.OAuth2TokenService;
 import cn.iocoder.yudao.module.system.service.permission.PermissionService;
 import cn.iocoder.yudao.module.system.service.tenant.TenantService;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.google.common.annotations.VisibleForTesting;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.service.impl.DiffParseFunction;
@@ -88,58 +92,140 @@ public class AdminUserServiceImpl implements AdminUserService {
     @Resource
     private ConfigApi configApi;
 
+    @Resource
+    private UserRoleMapper userRoleMapper;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
-    @LogRecord(type = SYSTEM_USER_TYPE, subType = SYSTEM_USER_CREATE_SUB_TYPE, bizNo = "{{#user.id}}",
+    @LogRecord(type = SYSTEM_USER_TYPE,
+            subType = SYSTEM_USER_CREATE_SUB_TYPE,
+            bizNo = "{{#user.id}}",
             success = SYSTEM_USER_CREATE_SUCCESS)
     public Long createUser(UserSaveReqVO createReqVO) {
-        // 1.1 校验账户配合
+
+        // 1.1 校验账户数量
         tenantService.handleTenantInfo(tenant -> {
             long count = userMapper.selectCount();
             if (count >= tenant.getAccountCount()) {
                 throw exception(USER_COUNT_MAX, tenant.getAccountCount());
             }
         });
-        // 1.2 校验正确性
-        validateUserForCreateOrUpdate(null, createReqVO.getUsername(),
-                createReqVO.getMobile(), createReqVO.getEmail(), createReqVO.getDeptId(), createReqVO.getPostIds());
-        // 2.1 插入用户
+
+        // 1.2 校验参数
+        validateUserForCreateOrUpdate(
+                null,
+                createReqVO.getUsername(),
+                createReqVO.getMobile(),
+                createReqVO.getEmail(),
+                createReqVO.getDeptId(),
+                createReqVO.getPostIds()
+        );
+
+        // 2. 创建用户
         AdminUserDO user = BeanUtils.toBean(createReqVO, AdminUserDO.class);
-        user.setStatus(CommonStatusEnum.ENABLE.getStatus()); // 默认开启
-        user.setPassword(encodePassword(createReqVO.getPassword())); // 加密密码
+
+        user.setStatus(CommonStatusEnum.ENABLE.getStatus());
+
+        // 加密密码
+        user.setPassword(encodePassword(createReqVO.getPassword()));
+
+        // 默认头像
+        String avatar = generateRandomAvatar(createReqVO.getUsername());
+        user.setAvatar(avatar);
+
         userMapper.insert(user);
-        // 2.2 插入关联岗位
+
+        // 3. 插入岗位
         if (CollectionUtil.isNotEmpty(user.getPostIds())) {
-            userPostMapper.insertBatch(convertList(user.getPostIds(),
-                    postId -> new UserPostDO().setUserId(user.getId()).setPostId(postId)));
+            userPostMapper.insertBatch(
+                    convertList(
+                            user.getPostIds(),
+                            postId -> new UserPostDO()
+                                    .setUserId(user.getId())
+                                    .setPostId(postId)
+                    )
+            );
         }
 
-        // 3. 记录操作日志上下文
+        // 4. 分配默认角色
+        Long defaultRoleId = 2L;
+
+        UserRoleDO userRole = new UserRoleDO();
+        userRole.setUserId(user.getId());
+        userRole.setRoleId(defaultRoleId);
+
+        userRoleMapper.insert(userRole);
+
+        // 5. 日志
         LogRecordContext.putVariable("user", user);
+
         return user.getId();
     }
 
+    private String generateRandomAvatar(String seed) {
+        if (StrUtil.isBlank(seed)) {
+            seed = UUID.randomUUID().toString();
+        }
+
+        return String.format(
+                "https://api.dicebear.com/9.x/pixel-art/svg?seed=%s&backgroundType=gradientLinear&backgroundColor=b6e3f4&radius=50",
+                seed
+        );
+    }
+
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Long registerUser(AuthRegisterReqVO registerReqVO) {
-        // 1.1 校验是否开启注册
-        if (ObjUtil.notEqual(configApi.getConfigValueByKey(USER_REGISTER_ENABLED_KEY), "true")) {
+
+        // 1.1 是否开启注册
+        if (ObjUtil.notEqual(
+                configApi.getConfigValueByKey(USER_REGISTER_ENABLED_KEY),
+                "true")) {
             throw exception(USER_REGISTER_DISABLED);
         }
-        // 1.2 校验账户配合
+
+        // 1.2 租户账号数限制
         tenantService.handleTenantInfo(tenant -> {
             long count = userMapper.selectCount();
             if (count >= tenant.getAccountCount()) {
                 throw exception(USER_COUNT_MAX, tenant.getAccountCount());
             }
         });
-        // 1.3 校验正确性
-        validateUserForCreateOrUpdate(null, registerReqVO.getUsername(), registerReqVO.getMobile(), registerReqVO.getEmail(), null, null);
 
-        // 2. 插入用户
+        // 1.3 参数校验
+        validateUserForCreateOrUpdate(
+                null,
+                registerReqVO.getUsername(),
+                registerReqVO.getMobile(),
+                registerReqVO.getEmail(),
+                null,
+                null
+        );
+
+        // 2. 创建用户
         AdminUserDO user = BeanUtils.toBean(registerReqVO, AdminUserDO.class);
-        user.setStatus(CommonStatusEnum.ENABLE.getStatus()); // 默认开启
-        user.setPassword(encodePassword(registerReqVO.getPassword())); // 加密密码
+
+        user.setStatus(CommonStatusEnum.ENABLE.getStatus());
+
+        user.setPassword(encodePassword(registerReqVO.getPassword()));
+
+        user.setCreator("1");
+
+        // 默认头像
+        String avatar = generateRandomAvatar(registerReqVO.getUsername());
+        user.setAvatar(avatar);
+
         userMapper.insert(user);
+
+        // 3. 默认角色
+        Long defaultRoleId = 2L;
+
+        UserRoleDO userRole = new UserRoleDO();
+        userRole.setUserId(user.getId());
+        userRole.setRoleId(defaultRoleId);
+
+        userRoleMapper.insert(userRole);
+
         return user.getId();
     }
 
@@ -187,23 +273,40 @@ public class AdminUserServiceImpl implements AdminUserService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateUserProfile(Long id, UserProfileUpdateReqVO reqVO) {
-        // 校验正确性
+
         validateUserExists(id);
         validateEmailUnique(id, reqVO.getEmail());
         validateMobileUnique(id, reqVO.getMobile());
-        // 执行更新
-        userMapper.updateById(BeanUtils.toBean(reqVO, AdminUserDO.class).setId(id));
-    }
 
+        AdminUserDO updateObj = new AdminUserDO();
+        updateObj.setId(id);
+        updateObj.setAvatar(reqVO.getAvatar());
+        updateObj.setNickname(reqVO.getNickname());
+        updateObj.setMobile(reqVO.getMobile());
+        updateObj.setEmail(reqVO.getEmail());
+
+        DataPermissionUtils.executeIgnore(() -> {
+            userMapper.updateById(updateObj);
+            return null;
+        });
+    }
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateUserPassword(Long id, UserProfileUpdatePasswordReqVO reqVO) {
-        // 校验旧密码密码
+
+        // 校验旧密码
         validateOldPassword(id, reqVO.getOldPassword());
-        // 执行更新
-        AdminUserDO updateObj = new AdminUserDO().setId(id);
-        updateObj.setPassword(encodePassword(reqVO.getNewPassword())); // 加密密码
-        userMapper.updateById(updateObj);
+
+        AdminUserDO updateObj = new AdminUserDO();
+        updateObj.setId(id);
+        updateObj.setPassword(encodePassword(reqVO.getNewPassword()));
+
+        DataPermissionUtils.executeIgnore(() -> {
+            userMapper.updateById(updateObj);
+            return null;
+        });
     }
 
     @Override
@@ -242,20 +345,28 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    @LogRecord(type = SYSTEM_USER_TYPE, subType = SYSTEM_USER_DELETE_SUB_TYPE, bizNo = "{{#id}}",
+    @LogRecord(type = SYSTEM_USER_TYPE,
+            subType = SYSTEM_USER_DELETE_SUB_TYPE,
+            bizNo = "{{#id}}",
             success = SYSTEM_USER_DELETE_SUCCESS)
     public void deleteUser(Long id) {
+
         // 1. 校验用户存在
         AdminUserDO user = validateUserExists(id);
 
-        // 2.1 删除用户
+        // 2. 删除用户
         userMapper.deleteById(id);
-        // 2.2 删除用户关联数据
-        permissionService.processUserDeleted(id);
-        // 2.2 删除用户岗位
+
+        // 3. 删除用户角色
+        userRoleMapper.deleteListByUserId(id);
+
+        // 4. 删除岗位
         userPostMapper.deleteByUserId(id);
 
-        // 3. 记录操作日志上下文
+        // 5. 删除权限
+        permissionService.processUserDeleted(id);
+
+        // 6. 日志
         LogRecordContext.putVariable("user", user);
     }
 
@@ -399,11 +510,13 @@ public class AdminUserServiceImpl implements AdminUserService {
         if (id == null) {
             return null;
         }
-        AdminUserDO user = userMapper.selectById(id);
-        if (user == null) {
-            throw exception(USER_NOT_EXISTS);
-        }
-        return user;
+        return DataPermissionUtils.executeIgnore(() -> {
+            AdminUserDO user = userMapper.selectById(id);
+            if (user == null) {
+                throw exception(USER_NOT_EXISTS);
+            }
+            return user;
+        });
     }
 
     @VisibleForTesting
@@ -467,7 +580,9 @@ public class AdminUserServiceImpl implements AdminUserService {
      */
     @VisibleForTesting
     void validateOldPassword(Long id, String oldPassword) {
-        AdminUserDO user = userMapper.selectById(id);
+        AdminUserDO user = DataPermissionUtils.executeIgnore(() ->
+                userMapper.selectById(id)
+        );
         if (user == null) {
             throw exception(USER_NOT_EXISTS);
         }

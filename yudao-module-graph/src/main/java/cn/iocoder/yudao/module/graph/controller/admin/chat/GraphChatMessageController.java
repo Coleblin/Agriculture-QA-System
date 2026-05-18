@@ -100,7 +100,7 @@ public class GraphChatMessageController {
     // ======================== 4. 管理后台分页 ========================
     @GetMapping("/page")
     @Operation(summary = "获得消息分页", description = "用于【知识图谱对话管理】")
-    @PreAuthorize("@ss.hasPermission('graph:chat-message:query')")
+    @PreAuthorize("@graphSecurity.isAdmin()")
     public CommonResult<PageResult<GraphChatMessageRespVO>> getChatMessagePage(GraphChatMessagePageReqVO pageReqVO) {
         PageResult<GraphChatMessageDO> pageResult = chatMessageService.getChatMessagePage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, GraphChatMessageRespVO.class));
@@ -108,7 +108,7 @@ public class GraphChatMessageController {
 
     @Operation(summary = "管理员删除消息")
     @DeleteMapping("/delete-by-admin")
-    @PreAuthorize("@ss.hasPermission('graph:chat-message:delete')")
+    @PreAuthorize("@graphSecurity.isAdmin()")
     public CommonResult<Boolean> deleteChatMessageByGraph(@RequestParam("id") Long id) {
         chatMessageService.deleteChatMessageByAdmin(id);
         return success(true);

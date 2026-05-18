@@ -293,33 +293,26 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public AuthLoginRespVO register(AuthRegisterReqVO registerReqVO) {
+
         // 1. 校验验证码
         validateCaptcha(registerReqVO);
 
-        // 2. 创建用户（插入 system_users 表）
+        // 2. 创建用户（内部已经自动分配角色）
         Long userId = userService.registerUser(registerReqVO);
 
-        // 3. 分配默认角色（插入 system_user_role 表）
-        UserRoleDO userRole = new UserRoleDO();
-        userRole.setUserId(userId);
-        userRole.setRoleId(defaultRoleId);
-        // 设置软删除标记（表默认值为 0，可省略）
-        userRole.setDeleted(false);
-        // 创建者、更新者可以通过 MyBatis-Plus 自动填充（如 MetaObjectHandler），
-        // 如果未配置自动填充，可手动设置为系统固定值，例如：
-         userRole.setCreator("1");
-        userRoleMapper.insert(userRole);
+        // 3. 创建 Token
+        AuthLoginRespVO respVO = createTokenAfterLoginSuccess(
+                userId,
+                registerReqVO.getUsername(),
+                LoginLogTypeEnum.LOGIN_USERNAME
+        );
 
-        // 4. 创建 Token 令牌，记录登录日志
-        AuthLoginRespVO respVO = createTokenAfterLoginSuccess(userId, registerReqVO.getUsername(), LoginLogTypeEnum.LOGIN_USERNAME);
-
-        // 注册的用户默认为普通用户，设置跳转路径
+        // 4. 默认跳转
         respVO.setUserType("NORMAL");
         respVO.setRedirectUrl("/home");
 
         return respVO;
     }
-
 
     @VisibleForTesting
     void validateCaptcha(AuthRegisterReqVO reqVO) {
