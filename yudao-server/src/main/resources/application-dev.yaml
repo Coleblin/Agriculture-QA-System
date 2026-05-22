@@ -3,6 +3,12 @@ server:
 
 --- #################### 数据库相关配置 ####################
 
+# Neo4j配置
+neo4j:
+  uri: bolt://localhost:7687
+  username: neo4j
+  password: a20050429
+
 spring:
   autoconfigure:
     # noinspection SpringBootApplicationYaml
