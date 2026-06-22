@@ -42,8 +42,7 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
     @Resource
     private GraphChatConversationService chatConversationService;
 
-    private static final String AI_API_URL = "http://127.0.0.1:8000/api/qa/";
-
+    private static final String AI_API_URL = "http://127.0.0.1:8000/api/qa";
     // ======================== 发送消息（同步段式） ========================
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
@@ -59,14 +58,12 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
                 conversation.getId(), userId, "user", sendReqVO.getContent()
         );
 
-        // 调用 AI 接口
-        AiApiResult aiResult = callAiApi(sendReqVO.getContent());
-        // 保存助手消息
+        // 调用 AI 接口（仅获取文本答案）
+        String aiAnswer = callAiApi(sendReqVO.getContent());
+        // 保存助手消息（移除graph字段处理）
         GraphChatMessageDO assistantMessage = createChatMessage(
-                conversation.getId(), userId, "system", aiResult.getAnswerText()
+                conversation.getId(), userId, "system", aiAnswer
         );
-        assistantMessage.setGraph(aiResult.getGraphJson());
-        chatMessageMapper.updateById(assistantMessage);
 
         // 还原原有VO结构，解决set方法不存在的报错
         return new GraphChatMessageSendRespVO()
@@ -92,14 +89,13 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
                 conversation.getId(), userId, "system", ""
         );
 
-        // 修复StringBuffer符号解析报错，改用StringBuilder（单线程场景更高效，JDK原生支持无需额外导包）
+        // 修复StringBuffer符号解析报错，改用StringBuilder（单线程场景更高效）
         StringBuilder fullAnswer = new StringBuilder();
         // 修复Flux泛型不兼容报错，明确指定<String>泛型
         return Flux.<String>create(emitter -> {
             try {
-                // 调用AI接口获取结果
-                AiApiResult aiResult = callAiApi(sendReqVO.getContent());
-                String answer = aiResult.getAnswerText();
+                // 调用AI接口获取纯文本结果
+                String answer = callAiApi(sendReqVO.getContent());
 
                 // 流式推送字符
                 for (char c : answer.toCharArray()) {
@@ -107,9 +103,8 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
                     fullAnswer.append(c);
                 }
 
-                // 批量更新助手消息完整内容
+                // 批量更新助手消息完整内容（移除graph字段）
                 assistantMessage.setContent(fullAnswer.toString());
-                assistantMessage.setGraph(aiResult.getGraphJson());
                 assistantMessage.setUpdateTime(LocalDateTime.now());
 
                 log.info("【流式消息】准备更新助手消息ID={}，内容={}", assistantMessage.getId(), fullAnswer);
@@ -129,15 +124,8 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
         }).doOnError(e -> log.error("【流式消息】Flux全局异常", e));
     }
 
-    // ======================== AI接口调用 ========================
-    @Data
-    @AllArgsConstructor
-    private static class AiApiResult {
-        private String answerText;
-        private String graphJson;
-    }
-
-    private AiApiResult callAiApi(String question) {
+    // ======================== AI接口调用（仅返回文本答案） ========================
+    private String callAiApi(String question) {
         try (HttpResponse response = HttpRequest.post(AI_API_URL)
                 .header("Content-Type", "application/json")
                 .timeout(30000)
@@ -148,15 +136,15 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
             JSONObject result = JSONUtil.parseObj(bodyStr);
 
             if (result.getInt("code") != 200) {
-                return new AiApiResult("AI 报错：" + result.getStr("msg"), null);
+                return "AI 报错：" + result.getStr("msg");
             }
 
             JSONObject data = result.getJSONObject("data");
             if (data == null) {
-                return new AiApiResult("未找到答案", null);
+                return "未找到答案";
             }
 
-            // 解析answer字段，适配JDK17模式匹配，修复警告
+            // 仅解析answer字段（移除graph字段解析）
             Object answerObj = data.get("answer");
             String answerText;
             if (answerObj instanceof List<?> answerList) {
@@ -164,24 +152,19 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
                         .map(Object::toString)
                         .collect(Collectors.joining(", "));
             } else if (answerObj != null) {
-                // 修复不必要的toString()调用警告
                 answerText = answerObj.toString();
             } else {
                 answerText = "暂无答案";
             }
 
-            // 解析graph字段
-            Object graphObj = data.get("graph");
-            String graphJson = (graphObj != null) ? JSONUtil.toJsonStr(graphObj) : null;
-
-            return new AiApiResult(answerText, graphJson);
+            return answerText;
         } catch (Exception e) {
             log.error("AI 接口调用失败", e);
-            return new AiApiResult("AI 服务异常，请检查 Django 是否启动", null);
+            return "AI 服务异常，请检查 Django 是否启动";
         }
     }
 
-    // ======================== 查询操作 ========================
+    // ======================== 查询操作（无修改） ========================
     @Override
     public List<GraphChatMessageDO> getChatMessageListByConversationId(Long conversationId) {
         return chatMessageMapper.selectListByConversationId(conversationId);
@@ -197,7 +180,7 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
         return chatMessageMapper.selectPage(pageReqVO);
     }
 
-    // ======================== 删除操作 ========================
+    // ======================== 删除操作（无修改） ========================
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
     public void deleteChatMessage(Long id, Long userId) {
@@ -228,7 +211,7 @@ public class GraphChatMessageServiceImpl implements GraphChatMessageService {
         chatMessageMapper.deleteById(id);
     }
 
-    // ======================== 私有辅助方法 ========================
+    // ======================== 私有辅助方法（移除graph字段） ========================
     private GraphChatMessageDO createChatMessage(Long conversationId, Long userId,
                                                  String type, String content) {
         GraphChatMessageDO message = new GraphChatMessageDO();

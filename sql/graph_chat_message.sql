@@ -27,7 +27,6 @@ CREATE TABLE `graph_chat_message` (
   `user_id` bigint NOT NULL COMMENT '用户编号',
   `type` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '消息类型：user-用户问题 / system-系统回答',
   `content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '消息内容：用户问题 或 最终自然语言答案',
-  `graph` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT '存储图谱 JSON（实体、关系、实体类型等）',
   `create_time` datetime DEFAULT NULL COMMENT '创建时间',
   `update_time` datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`) USING BTREE,

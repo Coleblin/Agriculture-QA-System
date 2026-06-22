@@ -24,7 +24,6 @@ public class GraphChatMessageDO {
     private Long userId;
     private String type;
     private String content;
-    private String graph;           // 存储图谱 JSON
 
     // 时间字段
     private LocalDateTime createTime;

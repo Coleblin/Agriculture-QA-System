@@ -24,8 +24,6 @@ public class GraphChatMessageRespVO {
     @Schema(description = "聊天内容", required = true, example = "你好，你好啊")
     private String content;
 
-    @Schema(description = "图谱 JSON 字符串", example = "[]")
-    private String graph;
 
     @Schema(description = "创建时间", required = true, example = "2026-04-25 20:00:00")
     private LocalDateTime createTime;

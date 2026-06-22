@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.system.controller.admin.user.vo.user;
 
+import java.util.*;
 import cn.hutool.core.util.ObjectUtil;
 import cn.iocoder.yudao.framework.common.validation.Mobile;
 import cn.iocoder.yudao.module.system.framework.operatelog.core.DeptParseFunction;
@@ -11,20 +12,24 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.*;
 import lombok.Data;
 import org.hibernate.validator.constraints.Length;
-
-import java.util.Set;
+import jakarta.validation.groups.Default;
 
 @Schema(description = "管理后台 - 用户创建/修改 Request VO")
 @Data
 public class UserSaveReqVO {
 
+    // ===================== 分组定义 =====================
+    public interface AddGroup extends Default {}
+    public interface UpdateGroup extends Default {}
+
     @Schema(description = "用户编号", example = "1024")
+    @NotNull(message = "用户ID不能为空", groups = UpdateGroup.class)
     private Long id;
 
     @Schema(description = "用户账号", requiredMode = Schema.RequiredMode.REQUIRED, example = "yudao")
-    @NotBlank(message = "用户账号不能为空")
-    @Pattern(regexp = "^[a-zA-Z0-9]{4,30}$", message = "用户账号由 数字、字母 组成")
-    @Size(min = 4, max = 30, message = "用户账号长度为 4-30 个字符")
+    @NotBlank(message = "用户账号不能为空", groups = AddGroup.class) // ✅ 只在新增时校验
+    @Pattern(regexp = "^[a-zA-Z0-9]{4,30}$", message = "用户账号由 数字、字母 组成", groups = AddGroup.class)
+    @Size(min = 4, max = 30, message = "用户账号长度为 4-30 个字符", groups = AddGroup.class)
     @DiffLogField(name = "用户账号")
     private String username;
 
@@ -37,7 +42,7 @@ public class UserSaveReqVO {
     @DiffLogField(name = "备注")
     private String remark;
 
-    @Schema(description = "部门编号", example = "我是一个用户")
+    @Schema(description = "部门编号", example = "1")
     @DiffLogField(name = "部门", function = DeptParseFunction.NAME)
     private Long deptId;
 
@@ -67,10 +72,10 @@ public class UserSaveReqVO {
     // ========== 仅【创建】时，需要传递的字段 ==========
 
     @Schema(description = "密码", requiredMode = Schema.RequiredMode.REQUIRED, example = "123456")
-    @Length(min = 4, max = 16, message = "密码长度为 4-16 位")
+    @Length(min = 4, max = 16, message = "密码长度为 4-16 位", groups = AddGroup.class)
     private String password;
 
-    @AssertTrue(message = "密码不能为空")
+    @AssertTrue(message = "密码不能为空", groups = AddGroup.class)
     @JsonIgnore
     public boolean isPasswordValid() {
         return id != null // 修改时，不需要传递

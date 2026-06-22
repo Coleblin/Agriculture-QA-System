@@ -47,19 +47,14 @@ public class UserController {
     private DeptService deptService;
 
     @PostMapping("/create")
-    @Operation(summary = "新增用户")
-    @PreAuthorize("@ss.hasPermission('system:user:create')")
-    public CommonResult<Long> createUser(@Valid @RequestBody UserSaveReqVO reqVO) {
-        Long id = userService.createUser(reqVO);
-        return success(id);
+    public CommonResult<Long> createUser(@Validated(UserSaveReqVO.AddGroup.class) @RequestBody UserSaveReqVO reqVO) {
+        return CommonResult.success(userService.createUser(reqVO));
     }
 
-    @PutMapping("update")
-    @Operation(summary = "修改用户")
-    @PreAuthorize("@ss.hasPermission('system:user:update')")
-    public CommonResult<Boolean> updateUser(@Valid @RequestBody UserSaveReqVO reqVO) {
+    @PutMapping("/update")
+    public CommonResult<Boolean> updateUser(@Validated(UserSaveReqVO.UpdateGroup.class) @RequestBody UserSaveReqVO reqVO) {
         userService.updateUser(reqVO);
-        return success(true);
+        return CommonResult.success(true);
     }
 
     @DeleteMapping("/delete")

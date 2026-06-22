@@ -28,9 +28,6 @@ public class GraphChatMessageSendRespVO {
         @Schema(description = "聊天内容", required = true, example = "你好，你好啊")
         private String content;
 
-        @Schema(description = "渲染图表")
-        private String graph;
-
         @Schema(description = "创建时间", required = true)
         private LocalDateTime createTime;
 
